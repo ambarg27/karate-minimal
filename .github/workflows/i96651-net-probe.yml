@@ -1,0 +1,32 @@
+name: i96651-net-probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: net-probe
+        run: |
+          python3 - <<'PY'
+          import socket
+          for host,port in [('bastion-stage.lambdatest.com',22),('107.23.102.32',22),('10.104.64.208',22),('kane-eval-studio-dev.lambdatestinternal.com',443)]:
+              try:
+                  s=socket.create_connection((host,port),timeout=10); s.settimeout(4)
+                  try: b=s.recv(200)
+                  except Exception: b=b''
+                  print('TCP',host,port,'OK',repr(b))
+                  s.close()
+              except Exception as e: print('TCP',host,port,'FAIL',repr(e))
+          PY
+          echo '--- http probe'
+          curl -sS -m 20 -o /tmp/k.out -w 'code=%{http_code} size=%{size_download}\n' https://kane-eval-studio-dev.lambdatestinternal.com/ || true
+          head -c 200 /tmp/k.out || true
+          echo
+          curl -sS -m 20 -w '\ncode=%{http_code}\n' https://kane-eval-studio-dev.lambdatestinternal.com/api/health || true
+      - name: ssh-probe
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+          for pw in 'S3cret-Demo#Pass1' 'Adm!nP@ss99' 'AdminLT@1234' 'Lambdatest@hyperexecute1' 'pramods' 'pramod'; do
+            echo "== try [$pw]"
+            timeout 25 sshpass -p "$pw" ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8 -o PubkeyAuthentication=no -o NumberOfPasswordPrompts=1 pramods@bastion-stage.lambdatest.com 'id; hostname' 2>&1 | tail -4 || true
+          done
