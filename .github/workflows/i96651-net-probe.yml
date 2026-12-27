@@ -1,5 +1,6 @@
 name: i96651-net-probe
 on:
+  push:
   workflow_dispatch:
 jobs:
   probe:
